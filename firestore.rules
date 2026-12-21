@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Paste this into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Private save data: only its owner can read or write it.
+    match /progress/{uid} {
+      allow read, delete: if signedInAs(uid);
+      allow create, update: if signedInAs(uid)
+        && request.resource.data.keys().hasOnly(['solved', 'current', 'updatedAt'])
+        && request.resource.data.solved is list
+        && request.resource.data.solved.size() <= 300
+        && request.resource.data.current is int
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Public, casual leaderboard. The checks below stop the easy cheats:
+    // scores only go up, one level per write, at least 5 s of play per level,
+    // at most one update every 3 s, timestamps set by the server.
+    match /leaderboard/{uid} {
+      function validEntry() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'count', 'time', 'updatedAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 16
+          && d.count is int && d.count >= 0 && d.count <= 300
+          && d.time is int && d.time >= 0
+          && d.updatedAt == request.time;
+      }
+
+      allow read: if true;
+      allow delete: if signedInAs(uid);
+      allow create: if signedInAs(uid) && validEntry()
+        && request.resource.data.time >= request.resource.data.count * 5;
+      allow update: if signedInAs(uid) && validEntry()
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.count >= resource.data.count
+        && request.resource.data.count <= resource.data.count + 1
+        && request.resource.data.time >= resource.data.time + (request.resource.data.count - resource.data.count) * 5
+        && request.time > resource.data.updatedAt + duration.value(3, 's');
+    }
+  }
+}

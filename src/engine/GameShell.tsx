@@ -6,7 +6,9 @@ import { Keypad } from './Keypad';
 import { RewardTree } from './RewardTree';
 import { Paper } from './Paper';
 import { LevelSelect } from './LevelSelect';
-import { ArrowIcon, GridIcon, ResetIcon, SoundIcon, UndoIcon } from './Icons';
+import { ArrowIcon, GridIcon, ResetIcon, SoundIcon, TrophyIcon, UndoIcon } from './Icons';
+import { Leaderboard } from './Leaderboard';
+import { useOnline } from '../online/useOnline';
 import { Sound } from './SoundManager';
 import { isUnlocked, loadProgress, saveProgress, type Progress } from './progress';
 import type { Letter } from './types';
@@ -36,7 +38,12 @@ export function GameShell() {
   const [resetKey, setResetKey] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMuted] = useState(Sound.muted);
+  const [boardOpen, setBoardOpen] = useState(false);
   const bloomFrom = useRef(progress.solved.length);
+  const online = useOnline();
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  const levelStart = useRef(performance.now());
   const wrongTimer = useRef<number | undefined>(undefined);
 
   const level = byId.get(levelId)!;
@@ -44,6 +51,22 @@ export function GameShell() {
   const built = useMemo(() => new Set(LEVELS.map((l) => l.id)), []);
 
   useEffect(() => saveProgress(progress), [progress]);
+
+  // Signing in merges cloud and local progress (union of solved levels).
+  const uid = online.user?.uid;
+  useEffect(() => {
+    const cloud = online.cloud.current;
+    if (!uid || !cloud || !online.user) return;
+    let alive = true;
+    cloud
+      .pullAndMerge(online.user, progressRef.current)
+      .then((merged) => alive && setProgress((p) => ({ ...p, solved: [...new Set([...p.solved, ...merged.solved])] })))
+      .catch((e) => console.error('cloud sync failed', e));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid]);
   useEffect(() => () => window.clearTimeout(wrongTimer.current), []);
 
   const goTo = useCallback((id: number) => {
@@ -53,6 +76,8 @@ export function GameShell() {
     setStatus('playing');
     setWrongCount(0);
     setMenuOpen(false);
+    setBoardOpen(false);
+    levelStart.current = performance.now();
     setProgress((p) => ({ ...p, current: id }));
   }, []);
 
@@ -68,6 +93,8 @@ export function GameShell() {
         bloomFrom.current = progress.solved.length;
         if (!progress.solved.includes(level.id)) {
           setProgress((p) => ({ ...p, solved: [...p.solved, level.id] }));
+          const cloud = online.cloud.current;
+          if (cloud && online.user) cloud.recordSolve(online.user, level.id, performance.now() - levelStart.current).catch((e) => console.error('cloud save failed', e));
         }
         setStatus('solved');
         window.setTimeout(() => Sound.chime(), 120);
@@ -81,7 +108,7 @@ export function GameShell() {
         }, 260);
       }
     },
-    [entered, level, progress.solved, status],
+    [entered, level, progress.solved, status, online],
   );
 
   const undo = useCallback(() => {
@@ -108,7 +135,10 @@ export function GameShell() {
       if (/^[A-I]$/.test(k)) press(k as Letter);
       else if (e.key === 'Backspace') undo();
       else if ((e.key === 'Enter' || e.key === 'ArrowRight') && status === 'solved') advance();
-      else if (e.key === 'Escape') setMenuOpen(false);
+      else if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setBoardOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -147,6 +177,9 @@ export function GameShell() {
               />
             )}
           </AnimatePresence>
+          <AnimatePresence>
+            {boardOpen && online.enabled && <Leaderboard cloud={online.ready ? online.cloud.current : null} user={online.user} onClose={() => setBoardOpen(false)} />}
+          </AnimatePresence>
         </Paper>
       </main>
 
@@ -170,7 +203,18 @@ export function GameShell() {
             >
               <SoundIcon muted={muted} />
             </IconButton>
-            <IconButton label="levels" onClick={() => setMenuOpen((m) => !m)}>
+            {online.enabled ? (
+              <IconButton
+                label="leaderboard"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setBoardOpen((b) => !b);
+                }}
+              >
+                <TrophyIcon signedIn={!!online.user} />
+              </IconButton>
+            ) : null}
+            <IconButton label="levels" onClick={() => { setBoardOpen(false); setMenuOpen((m) => !m); }}>
               <GridIcon />
             </IconButton>
           </div>

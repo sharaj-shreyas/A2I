@@ -10,6 +10,11 @@ npm run dev      # http://localhost:5173
 npm run build    # production build in dist/ (relative paths, ready for Capacitor/Electron)
 ```
 
+## Online (optional, free)
+
+Google sign-in, cloud save and a casual leaderboard run on Firebase's free Spark plan.
+Follow [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md); without that config the game simply runs offline.
+
 ## Dev URL flags
 
 | Flag | Effect |
