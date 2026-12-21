@@ -29,7 +29,7 @@ export interface LevelConfig {
   panel?: FC;
 }
 
-export const TOTAL_LEVELS = 100;
+export const TOTAL_LEVELS = 300;
 
 /** 'ABC' -> ['A','B','C'] */
 export const seq = (s: string) => s.split('') as Letter[];

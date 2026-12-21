@@ -1,6 +1,6 @@
 # Cipher Paper
 
-A zero-text, tactile visual-cipher puzzle game: 100 levels in 10 chapters, every one answered on the same 3×3 A–I keypad.
+A zero-text, tactile visual-cipher puzzle game: 300 levels in 30 chapters, every one answered on the same 3×3 A–I keypad.
 
 ## Run
 
@@ -17,8 +17,16 @@ npm run build    # production build in dist/ (relative paths, ready for Capacito
 | `?dev` | Unlock every level (the level grid shows all 100). |
 | `?level=37` | Start on a level (combine with `?dev`). |
 | `?gallery&from=1&to=20&cols=5` | Review sheet: renders levels side by side. |
+| `?verify` | Re-solves every generated level (101–300) in the browser and reports any mismatch. |
 
-Answers and design notes for every level: [`LEVELS.md`](LEVELS.md) (spoilers).
+Answers and design notes: [`LEVELS.md`](LEVELS.md) for 1–100 and [`LEVELS-2.md`](LEVELS-2.md) for 101–300 (spoilers).
+
+## Levels 101–300 (generated)
+
+Chapters 11–30 are built by `scripts/generate-levels.mjs`: each chapter is one puzzle family
+(seesaws, cipher wheel, code breaker, sum grids, …) whose difficulty rises over its ten levels.
+Every puzzle is brute-force checked to have exactly one answer. The output is
+`src/levels/gen/levels.json`; rerun the script after changing a generator (same seeds → same levels).
 
 ## Structure
 
@@ -28,7 +36,9 @@ src/
   primitives/  Draggable, Rotatable, MaskReveal (Lens, HoleSheet), ScratchCanvas, useFrame
   levels/
     kit.tsx        shared drawing helpers (stroke font, pips, tallies, grids, icons)
-    chapter1..10/  ten levels per file, each with a design comment
+    chapter1..10/  hand-made levels 1–100, ten per file, each with a design comment
+    book2/         levels 101–300: boards for the 20 generated families, sims, self-check
+    gen/           generated level data (levels.json)
     registry.ts    the ordered list of all levels
 ```
 

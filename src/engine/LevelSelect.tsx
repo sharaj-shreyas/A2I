@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { CloseIcon, LockDot } from './Icons';
 import { isUnlocked } from './progress';
@@ -12,8 +13,10 @@ interface Props {
   onClose: () => void;
 }
 
-/** Ten rows (chapters) of ten. Only numbers and ink marks: no words. */
+/** Pages of 100 (ten chapters of ten). Only numbers and ink marks: no words. */
 export function LevelSelect({ built, solved, current, unlockAll, onPick, onClose }: Props) {
+  const pages = Math.ceil(TOTAL_LEVELS / 100);
+  const [page, setPage] = useState(Math.floor((current - 1) / 100));
   return (
     <motion.div
       className="paper-grain absolute inset-0 z-20 flex flex-col items-center justify-center p-4 md:p-10"
@@ -35,8 +38,8 @@ export function LevelSelect({ built, solved, current, unlockAll, onPick, onClose
         className="grid grid-cols-10 grid-rows-10 gap-[1.2%]"
         style={{ width: 'min(100cqw, 100cqh, 640px)', height: 'min(100cqw, 100cqh, 640px)' }}
       >
-        {Array.from({ length: TOTAL_LEVELS }, (_, i) => {
-          const id = i + 1;
+        {Array.from({ length: 100 }, (_, i) => {
+          const id = page * 100 + i + 1;
           const playable = built.has(id) && (unlockAll || isUnlocked(id, solved));
           const done = solved.includes(id);
           return (
@@ -58,6 +61,17 @@ export function LevelSelect({ built, solved, current, unlockAll, onPick, onClose
           );
         })}
       </div>
+      </div>
+      <div className="mt-3 flex items-center gap-4 text-ink">
+        <button type="button" aria-label="previous page" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="h-9 w-9 p-1 disabled:opacity-20">
+          <svg viewBox="0 0 32 32" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 L10 16 L20 26" /></svg>
+        </button>
+        {Array.from({ length: pages }, (_, i) => (
+          <button key={i} type="button" aria-label={`page ${i + 1}`} onClick={() => setPage(i)} className={`h-3 w-3 rounded-full border-2 border-ink ${i === page ? 'bg-ink' : ''}`} />
+        ))}
+        <button type="button" aria-label="next page" disabled={page === pages - 1} onClick={() => setPage((p) => p + 1)} className="h-9 w-9 p-1 disabled:opacity-20">
+          <svg viewBox="0 0 32 32" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M12 6 L22 16 L12 26" /></svg>
+        </button>
       </div>
     </motion.div>
   );
